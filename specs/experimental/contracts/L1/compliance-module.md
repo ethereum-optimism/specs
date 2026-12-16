@@ -93,9 +93,11 @@ the messengers themselves.
 
 This decoding is narrow by design with fixed contracts, fixed selectors, no recursion and no simulation:
 
-- A `relayMessage` envelope to the direction's messenger whose inner call is `finalizeBridgeERC20` or
-  `finalizeBridgeETH`, from the counterpart standard bridge to this side's standard bridge: `_from` and `_to`.
-- Any other `relayMessage` envelope to the direction's messenger: the messenger's `_sender` and `_target`.
+- A `relayMessage` envelope from the counterpart messenger to this side's messenger whose inner call is
+  `finalizeBridgeERC20` or `finalizeBridgeETH`, from the counterpart standard bridge to this side's standard bridge:
+  `_from` and `_to`.
+- Any other `relayMessage` envelope from the counterpart messenger to this side's messenger: the messenger's
+  `_sender` and `_target`.
 - Anything else: the outer addresses, with a deposit's `from` unaliased when the item's `aliased` flag is set.
 
 Resolving this once in the module, rather than in each policy, keeps the protocol knowledge in one place.

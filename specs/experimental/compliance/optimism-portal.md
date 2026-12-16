@@ -147,6 +147,8 @@ The Portal recognizes one shape: a message between the two canonical bridges.
 - For a deposit, the envelope's sender is the messenger, which the Portal derives from its own caller, and the
   messenger stamps the `L1StandardBridge` as the inner sender.
 - For a withdrawal, the proven sender is the L2 messenger and the inner sender is the `L2StandardBridge`.
+- In both, the outer target is the other canonical messenger: the `L2CrossDomainMessenger` for a deposit and the
+  `L1CrossDomainMessenger` for a withdrawal.
 - In both, the inner call is `finalizeBridgeERC20`, and the inner target is the other canonical bridge: the
   `L2StandardBridge` for a deposit and the `L1StandardBridge` for a withdrawal.
 - In both, the item carries no ETH.
@@ -271,6 +273,8 @@ Finalizes a withdrawal using a proof submitted by another address.
 - MUST perform every check it performs on a default OP Stack chain, including `checkWithdrawal`, before consulting the
   hook.
 - MUST mark the withdrawal as finalized before calling the hook.
+- MUST unlock the withdrawal's ETH from the `ETHLockbox` before consulting the hook, whether or not the withdrawal is
+  held, since the Portal pays the hook from its own balance.
 - MUST call `bridgeHook.screenWithdrawal` with the item and the [Finalizable Time](./overview.md#finalizable-time) of
   the proof it is finalizing, before forwarding the withdrawal call to the appropriate target.
 - MUST take the normal path, unchanged, when `screenWithdrawal` returns `true`.
@@ -279,8 +283,6 @@ Finalizes a withdrawal using a proof submitted by another address.
   - MUST set `heldWithdrawals[identifier]` to `true` before moving any value.
   - MUST NOT forward the withdrawal call to its target.
   - MUST NOT emit `WithdrawalFinalized`, so a held withdrawal is not reported as paid.
-  - MUST unlock the withdrawal's ETH from the `ETHLockbox` before moving it, since the Portal pays the hook from its
-    own balance.
   - MUST ask the `L1StandardBridge` to move its escrow for the item, if the item is a recognized
     [Token Bridge Message](./overview.md#token-bridge-message) by calling `holdERC20` on the `L1StandardBridge`.
   - MUST then move the withdrawal's ETH to the hook by calling `holdWithdrawal` with that value.

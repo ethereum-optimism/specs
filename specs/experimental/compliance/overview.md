@@ -77,8 +77,9 @@ deferred with.
 ## Goals
 
 - Every deposit and withdrawal that crosses the canonical bridge is screened through the hook, whatever it carries,
-  except deposits sent by the ProxyAdmin owner. A zero-value deposit still executes an arbitrary L2 call chosen by an
-  L1 sender, such as a transfer between L2 accounts.
+  except deposits the ProxyAdmin owner sends through `OptimismPortal` directly using `depositTransaction`; a deposit
+  routed through the `L1CrossDomainMessenger` is screened like any other. A zero-value deposit still executes an
+  arbitrary L2 call chosen by an L1 sender, such as a transfer between L2 accounts.
 - An item the hook defers has its value taken into the hook's custody, out of the protocol contracts, before any of it
   reaches the recipient.
 - An item can be deferred and resumed later on **identical terms**, with no user action in between.
