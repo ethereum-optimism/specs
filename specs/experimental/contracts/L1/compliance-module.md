@@ -88,8 +88,9 @@ judge it; the policy does, and it treats an expired verdict as none.
 ### Resolved Parties
 
 The **Resolved Parties** of an item are the sender and the recipient the module passes to the policy. For a message
-sent through the messengers, the module decodes the real sender and recipient from the envelope rather than passing
-the messengers themselves.
+sent through the messengers, the module tries to decode the envelope against the fixed shapes below, and passes the
+sender and recipient of the innermost layer that matched. An envelope it cannot decode resolves to the outer
+addresses, which for a message through the messengers are the messengers themselves.
 
 This decoding is narrow by design with fixed contracts, fixed selectors, no recursion and no simulation:
 
