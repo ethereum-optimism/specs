@@ -63,6 +63,8 @@ interface IPolicy {
         address recipient;
     }
 
+    function module() external view returns (address module_);
+
     function screenDeposit(
         Item calldata _item,
         Parties calldata _parties
@@ -106,6 +108,8 @@ and a revert to reject.
 - A policy MUST revert, and MUST NOT return `false`, when something it calls fails.
 - A policy MUST terminate within the gas available in the calling transaction.
 - A policy MUST restrict all three functions to the hook, so nobody else can drive its state.
+- A policy MUST return the address of the module it serves from `module()`, so the module can reject a policy
+  bound to a different one.
 - A policy MUST treat an expired verdict as no verdict, so an item whose clearance has aged out is held or rejected
   like any other uncleared one.
 - A policy MUST NOT call untrusted code, such as depositor- or token-controlled code, from `screenDeposit`.
@@ -135,8 +139,8 @@ What a policy does with `_finalizableAt` is up to the chain. For example, a poli
 
 ## Ownership and Upgrades
 
-A policy may be upgradeable or not. The hook can always point to a new one, and verdicts survive the change because
-they live in the hook rather than in the policy.
+A policy may be upgradeable or not. The hook can always point to a new one that names it, and verdicts survive
+the change because they live in the hook rather than in the policy.
 
 ## Non-goals
 

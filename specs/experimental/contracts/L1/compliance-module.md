@@ -250,6 +250,7 @@ Sets the module's owner, its first policy, and the addresses it works with.
 - MUST revert if the module has already been initialized.
 - MUST revert if the caller is not the admin of the module's proxy.
 - MUST revert if any argument is the zero address.
+- MUST revert if the policy's `module()` is not this module.
 - MUST set the owner, the policy and the three addresses.
 - MUST emit a `PolicySet` event with the zero address as the previous policy.
 
@@ -430,6 +431,7 @@ Points the module at a different policy.
 
 - MUST revert if the caller is not the owner.
 - MUST revert if the new policy is the zero address.
+- MUST revert if the new policy's `module()` is not this module.
 - MUST set the policy to the new policy.
 - MUST NOT alter any record, so held items and their verdicts survive the change.
 - MUST emit a `PolicySet` event with the previous and the new policy.
