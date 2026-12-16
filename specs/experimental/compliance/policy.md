@@ -108,12 +108,18 @@ and a revert to reject.
 - A policy MUST restrict all three functions to the hook, so nobody else can drive its state.
 - A policy MUST treat an expired verdict as no verdict, so an item whose clearance has aged out is held or rejected
   like any other uncleared one.
+- A policy MUST NOT call untrusted code, such as depositor- or token-controlled code, from `screenDeposit`.
 
 The first requirement protects items the policy never meant to act on. Whoever finalizes a withdrawal chooses how
 much gas it carries, so a policy that catches an internal failure and answers `false` is open to gas griefing. An
 attacker attempts a finalization with too little gas, starves a call inside the policy, and the item is held. A hold
 cannot be undone by retrying, so a fault becomes a permanent deferral of someone's value. A revert consumes nothing
 and can be retried with more gas.
+
+The last requirement keeps a deposit paying for its own work. The resource meter charges after `screenDeposit`
+returns and subtracts the L1 gas already spent from that charge. Burning gas alone gains nothing, since the deposit
+pays it either way. What does pay off is a state change that outlives the call, such as another deposit made from inside
+`screenDeposit`. See [Resource Metering](./optimism-portal.md#resource-metering).
 
 ## Policy Choices
 
