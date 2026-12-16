@@ -233,7 +233,8 @@ Accepts deposits of ETH and data. Behavior must remain unchanged while `bridgeHo
 
 **Behavior, when `bridgeHook` is not `address(0)`:**
 
-- MUST perform every check it performs on a default OP Stack chain before consulting the hook.
+- MUST perform every check it performs on a default OP Stack chain before consulting the hook, apart from the
+  resource meter, which runs after. See [Resource Metering](#resource-metering).
 - MUST take today's normal path, unchanged, without consulting the hook, when the caller is the ProxyAdmin owner.
 - MUST assign the [Deposit Counter](#deposit-counter) and build the item from it before calling the hook, so the
   identifier the hook screens is the identifier the Portal commits to if it holds.
@@ -241,6 +242,8 @@ Accepts deposits of ETH and data. Behavior must remain unchanged while `bridgeHo
 - MUST take today's normal path, unchanged, when `screenDeposit` returns `true`.
 - MUST revert when `screenDeposit` reverts.
 - When `screenDeposit` returns `false`, it MUST hold the deposit:
+  - MUST run the resource meter before holding, so the L1 gas the hold spends, including in the token's code, is not
+    credited against the charge.
   - MUST set `heldDeposits[identifier]` to `true` before moving any value.
   - MUST NOT emit a `TransactionDeposited` event.
   - MUST NOT lock the deposit's ETH in the `ETHLockbox`; the ETH goes to the hook instead.
@@ -349,10 +352,14 @@ A held deposit is paid for once, at submission, like any other deposit. Its gas 
 the L1 block where it completes, since that is where it reaches L2. A completion that does not fit reverts and can be
 sent again in the next block.
 
-The resource meter is unchanged. A deposit is capped, priced and charged at submission the same way as on a
-default OP Stack chain, so the deposit fee still follows submissions. While a hook is set, the Portal also counts
-the deposit gas published in each L1 block. Ordinary deposits and completions share that count, under the same max
-resource limit.
+The meter's parameters and pricing are unchanged. A deposit is capped, priced and charged at submission the same way
+as on a default OP Stack chain, so the deposit fee still follows submissions. While a hook is set, the Portal also
+counts the deposit gas published in each L1 block. Ordinary deposits and completions share that count, under the same
+max resource limit.
+
+What does change is when the charge happens. The meter runs after the hook is consulted, and a held deposit is
+charged before it is held, so the L1 gas the hold spends, including in the token's code, is not credited against the
+charge, while the L1 gas spent inside `screenDeposit` still is.
 
 The count covers the whole L1 block in which a hook is set or removed. Setting a hook starts it from the gas the
 block already bought, and removing the hook leaves it running until the block ends.
