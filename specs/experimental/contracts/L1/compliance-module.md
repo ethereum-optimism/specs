@@ -214,7 +214,9 @@ the module.
 
 ### iCM-013: The module holds at least what it owes
 
-For every held item the module has custody of the ETH and tokens that item carries, and for each L1 token
+For every held item the module has custody of the ETH it carries, and of its tokens where the bridge escrows them.
+For an [OptimismMintableERC20](../L2/l2-standard-bridge.md#optimismmintableerc20) there is no L1 escrow, so a held
+item carrying one holds only its message and the backing stays in the `L2StandardBridge` on L2. For each L1 token
 `heldTokensTotal` is at most the module's balance of it.
 
 #### Impact

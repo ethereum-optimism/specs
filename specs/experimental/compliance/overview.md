@@ -80,8 +80,9 @@ deferred with.
   except deposits the ProxyAdmin owner sends through `OptimismPortal` directly using `depositTransaction`; a deposit
   routed through the `L1CrossDomainMessenger` is screened like any other. A zero-value deposit still executes an
   arbitrary L2 call chosen by an L1 sender, such as a transfer between L2 accounts.
-- An item the hook defers has its value taken into the hook's custody, out of the protocol contracts, before any of it
-  reaches the recipient.
+- An item the hook defers has the value it carries on L1 taken into the hook's custody, out of the protocol
+  contracts, before any of it reaches the recipient. A token native to L2 has no L1 escrow, so only its message is
+  held and the backing stays in the `L2StandardBridge`.
 - An item can be deferred and resumed later on **identical terms**, with no user action in between.
 - An item is identified unambiguously.
 - The condition can be switched off for new items without releasing items already held.
