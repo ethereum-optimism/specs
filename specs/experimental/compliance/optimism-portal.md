@@ -39,6 +39,7 @@
   - [Why the Bridge and the Hook Are Unsafe Targets](#why-the-bridge-and-the-hook-are-unsafe-targets)
   - [Changing the Hook](#changing-the-hook)
   - [Gas Headroom on the Withdrawal Path](#gas-headroom-on-the-withdrawal-path)
+  - [Withdrawal Data a Hooked Chain Supports](#withdrawal-data-a-hooked-chain-supports)
   - [Cost When No Hook Is Set](#cost-when-no-hook-is-set)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
@@ -471,6 +472,16 @@ without enough gas reverts, consumes nothing, and can be retried with more.
 It does cost headroom. A withdrawal whose gas limit is close to the most gas an L1 transaction can use may no longer
 fit in one transaction. Nothing runs inside the relay, so token withdrawals do not depend on the gas the user set on
 L2.
+
+### Withdrawal Data a Hooked Chain Supports
+
+A hooked chain officially supports withdrawals carrying up to 120 KB of data, meaning an item that size can be
+screened, held and completed. Nothing enforces it: L2 does not cap a withdrawal's data and the Portal does not
+reject one that carries more, so a user can initiate and prove a larger withdrawal like any other.
+
+Above that size the hook cannot reliably move the withdrawal. It may fail to be held, in which case it is not paid
+while the hook is set, or be held and then fail to complete, leaving a cleared item with the hook until an upgrade
+moves it.
 
 ### Cost When No Hook Is Set
 
