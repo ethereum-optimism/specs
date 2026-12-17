@@ -57,8 +57,8 @@
 ## Overview
 
 The `ComplianceModule` is a reference implementation of the bridge hook an `OptimismPortal` can be pointed at. It
-takes custody of the ETH and tokens of held items, owns the verdict registry, and initiates completion. It is the only
-new contract that holds value.
+takes custody of the ETH of held items, and of their tokens where the bridge escrows them, owns the verdict registry,
+and initiates completion. It is the only new contract that holds value.
 
 A separate [Policy](../../compliance/policy.md) contract decides what is acceptable, and the
 module consults it on every item. The feature as a whole is described in the
