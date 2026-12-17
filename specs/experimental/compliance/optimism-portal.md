@@ -189,7 +189,7 @@ A withdrawal is screened each time someone tries to finalize it.
 - If the hook rejects, the finalization reverts. The withdrawal can be finalized again later, for example once it
   clears.
 - If the hook holds, the withdrawal is marked finalized and its value moves to the hook, ETH from the `ETHLockbox` and
-  tokens from the bridge's escrow.
+  escrowed tokens from the bridge.
 
 The protocol cannot force a hold, because the hook can always reject instead. How long flagged value stays in protocol
 contracts is therefore the chain's commitment, not the protocol's. It is kept by finalizing flagged withdrawals once
