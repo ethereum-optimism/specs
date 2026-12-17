@@ -38,6 +38,7 @@
 - [Security Considerations](#security-considerations)
   - [Why the Bridge and the Hook Are Unsafe Targets](#why-the-bridge-and-the-hook-are-unsafe-targets)
   - [Changing the Hook](#changing-the-hook)
+  - [Gas Headroom on the Deposit Path](#gas-headroom-on-the-deposit-path)
   - [Gas Headroom on the Withdrawal Path](#gas-headroom-on-the-withdrawal-path)
   - [Withdrawal Data a Hooked Chain Supports](#withdrawal-data-a-hooked-chain-supports)
   - [Cost When No Hook Is Set](#cost-when-no-hook-is-set)
@@ -353,14 +354,16 @@ A held deposit is paid for once, at submission, like any other deposit. Its gas 
 the L1 block where it completes, since that is where it reaches L2. A completion that does not fit reverts and can be
 sent again in the next block.
 
-The meter's parameters and pricing are unchanged. A deposit is capped, priced and charged at submission the same way
-as on a default OP Stack chain, so the deposit fee still follows submissions. While a hook is set, the Portal also
-counts the deposit gas published in each L1 block. Ordinary deposits and completions share that count, under the same
-max resource limit.
+The meter's parameters and pricing are unchanged. A deposit is capped and priced at submission the same way as on a
+default OP Stack chain, so the deposit fee still follows submissions. While a hook is set, the Portal also counts
+the deposit gas published in each L1 block. Ordinary deposits and completions share that count, under the same max
+resource limit.
 
 What does change is when the charge happens. The meter runs after the hook is consulted, and a held deposit is
 charged before it is held, so the L1 gas the hold spends, including in the token's code, is not credited against the
-charge, while the L1 gas spent inside `screenDeposit` still is.
+charge, while the L1 gas spent inside `screenDeposit` still is. A held deposit therefore costs more L1 gas in total
+than the same deposit on a chain with no hook.
+See [Gas Headroom on the Deposit Path](#gas-headroom-on-the-deposit-path).
 
 The count covers the whole L1 block in which a hook is set or removed. Setting a hook starts it from the gas the
 block already bought, and removing the hook leaves it running until the block ends.
@@ -462,6 +465,16 @@ Replacing or removing a hook while items are held does not move their value, whi
 `SystemConfig`, the `AnchorStateRegistry` and the proof maturity delay. The operator must pass the current values. A
 wrong proof maturity delay, for example, changes when every withdrawal already proven can be finalized. A zero
 `ETHLockbox` keeps the current one, as a zero hook does.
+
+### Gas Headroom on the Deposit Path
+
+A held deposit pays for its hold on top of its resource charge, because the meter runs before the hold and credits
+only the gas spent up to that point. Both have to fit in one L1 transaction, so the highest L2 gas limit a held
+deposit can carry is lower than on a chain with no hook, and the gap grows with the deposit's data.
+
+A deposit between the two limits succeeds while the policy lets it proceed, and runs out of gas when the policy
+holds it. The deposit is not consumed, since the whole transaction reverts, and it can be sent again with a lower
+L2 gas limit.
 
 ### Gas Headroom on the Withdrawal Path
 
