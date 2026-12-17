@@ -90,7 +90,9 @@ judge it; the policy does, and it treats an expired verdict as none.
 The **Resolved Parties** of an item are the sender and the recipient the module passes to the policy. For a message
 sent through the messengers, the module tries to decode the envelope against the fixed shapes below, and passes the
 sender and recipient of the innermost layer that matched. An envelope it cannot decode resolves to the outer
-addresses, which for a message through the messengers are the messengers themselves.
+addresses, which for a message through the messengers are the messengers themselves. A policy MUST NOT allowlist them.
+See
+[Why the Messengers and Bridges Should Never Be Allowlisted](../../compliance/policy.md#why-the-messengers-and-bridges-should-never-be-allowlisted).
 
 This decoding is narrow by design with fixed contracts, fixed selectors, no recursion and no simulation:
 

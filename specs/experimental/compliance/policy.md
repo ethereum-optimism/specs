@@ -11,6 +11,7 @@
 - [IPolicy](#ipolicy)
 - [What Every Policy May Assume](#what-every-policy-may-assume)
 - [Requirements on a Policy](#requirements-on-a-policy)
+- [Why the Messengers and Bridges Should Never Be Allowlisted](#why-the-messengers-and-bridges-should-never-be-allowlisted)
 - [Policy Choices](#policy-choices)
 - [Ownership and Upgrades](#ownership-and-upgrades)
 - [Non-goals](#non-goals)
@@ -112,6 +113,10 @@ and a revert to reject.
   bound to a different one.
 - A policy MUST treat an expired verdict as no verdict, so an item whose clearance has aged out is held or rejected
   like any other uncleared one.
+- A policy MUST NOT let an item proceed without a verdict because one of its
+  [Resolved Parties](../contracts/L1/compliance-module.md#resolved-parties) is a messenger or a standard bridge, for
+  example by allowlisting them. See
+  [Why the Messengers and Bridges Should Never Be Allowlisted](#why-the-messengers-and-bridges-should-never-be-allowlisted).
 - A policy MUST NOT make a deposit from `screenDeposit`, directly or through any code it calls, and MUST NOT call code
   a depositor or a token controls from it.
 
@@ -126,6 +131,16 @@ returns and subtracts the L1 gas already spent from that charge. Burning gas alo
 pays it either way. What does pay off is a state change that outlives the call, such as another deposit made from inside
 `screenDeposit`.
 See [Resource Metering](./optimism-portal.md#resource-metering).
+
+## Why the Messengers and Bridges Should Never Be Allowlisted
+
+Allowlisting a party is safe only if nobody else can both fund it and choose where its funds go, which is not the case
+for the messengers. A relayed call to the standard bridge spends the messenger's own token balance, which anyone can top
+up. A flagged L2 account can send tokens to the `L2CrossDomainMessenger` and have a message from any fresh L1 account
+call `L2StandardBridge.bridgeERC20To`, which withdraws them to a recipient the message carries. The withdrawal resolves
+to the messenger and that recipient, so the flagged account is never a party. Deposits work the same way. The bridges
+are named because a message between them that is not a recognized transfer resolves to the bridges themselves. The
+current contracts send no such message, but an exemption would cover any that ever did.
 
 ## Policy Choices
 
