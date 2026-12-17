@@ -491,13 +491,17 @@ The restriction lasts until the Portal rejects already-relayed legacy withdrawal
 
 ### Gas Headroom on the Deposit Path
 
-A held deposit pays for its hold on top of its resource charge, because the meter runs before the hold and credits
-only the gas spent up to that point. Both have to fit in one L1 transaction, so the highest L2 gas limit a held
-deposit can carry is lower than on a chain with no hook, and the gap grows with the deposit's data.
+A held deposit pays for its hold on top of its resource charge, because the meter runs before the hold and credits only
+the gas spent up to that point. Both have to fit in one L1 transaction.
 
-A deposit between the two limits succeeds while the policy lets it proceed, and runs out of gas when the policy
-holds it. The deposit is not consumed, since the whole transaction reverts, and it can be sent again with a lower
-L2 gas limit.
+When the deposit base fee is close to the L1 base fee or above it, the charge is large. The L1 transaction gas cap is
+then reached before the max resource limit, so the highest L2 gas limit a held deposit can carry is lower than on a
+chain with no hook. The gap grows with the deposit's data. When the L1 base fee is well above the deposit base fee, the
+charge is small, and both kinds of chain are capped by the max resource limit instead.
+
+In the first case, a deposit between the two limits succeeds while the policy lets it proceed, and runs out of gas when
+the policy holds it. The deposit is not consumed, since the whole transaction reverts. It can be sent again with a lower
+L2 gas limit, down to the `minimumGasLimit` its data requires.
 
 ### Gas Headroom on the Withdrawal Path
 
