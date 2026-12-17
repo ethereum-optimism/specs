@@ -488,9 +488,19 @@ L2.
 
 ### Withdrawal Data a Hooked Chain Supports
 
-A hooked chain officially supports withdrawals carrying up to 120 KB of data, meaning an item that size can be
-screened, held and completed. Nothing enforces it: L2 does not cap a withdrawal's data and the Portal does not
-reject one that carries more, so a user can initiate and prove a larger withdrawal like any other.
+A hooked chain officially supports withdrawals whose `data` is at most 120,000 bytes, the same limit the Portal
+enforces on a deposit's data. The limit counts the whole field the withdrawal **was proven with**, so for a token
+withdrawal it includes the messenger's `relayMessage` envelope. Within the limit, an ETH or a token withdrawal can be
+screened and then paid, or held and later completed, by an ordinary transaction that includes the data in its
+calldata and stays within the L1 transaction gas cap.
+
+The limit assumes the withdrawal's gas limit leaves room for the rest of the transaction. Paying or completing a
+withdrawal forwards its own gas limit to the target, so a withdrawal within the limit whose gas limit is close to the
+most gas an L1 transaction can use can be held and then fail to complete. See
+[Gas Headroom on the Withdrawal Path](#gas-headroom-on-the-withdrawal-path).
+
+Nothing enforces the limit: L2 does not cap a withdrawal's data and the Portal does not reject one that carries more,
+so a user can initiate and prove a larger withdrawal like any other.
 
 Above that size the hook cannot reliably move the withdrawal. It may fail to be held, in which case it is not paid
 while the hook is set, or be held and then fail to complete, leaving a cleared item with the hook until an upgrade
