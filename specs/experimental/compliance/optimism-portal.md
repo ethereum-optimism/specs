@@ -290,7 +290,7 @@ Finalizes a withdrawal using a proof submitted by another address.
 - MUST take the normal path, unchanged, when `screenWithdrawal` returns `true`.
 - MUST revert, consuming nothing and leaving the withdrawal finalizable, when `screenWithdrawal` reverts.
 - When `screenWithdrawal` returns `false`, it MUST hold the withdrawal:
-  - MUST set `heldWithdrawals[identifier]` to `true` before moving any value.
+  - MUST set `heldWithdrawals[identifier]` to `true` before moving any of the item's value to the hook.
   - MUST NOT forward the withdrawal call to its target.
   - MUST NOT emit `WithdrawalFinalized`, so a held withdrawal is not reported as paid.
   - MUST ask the `L1StandardBridge` to move its escrow for the item, if the item is a recognized
