@@ -502,9 +502,17 @@ most gas an L1 transaction can use can be held and then fail to complete. See
 Nothing enforces the limit: L2 does not cap a withdrawal's data and the Portal does not reject one that carries more,
 so a user can initiate and prove a larger withdrawal like any other.
 
-Above that size the hook cannot reliably move the withdrawal. It may fail to be held, in which case it is not paid
-while the hook is set, or be held and then fail to complete, leaving a cleared item with the hook until an upgrade
-moves it.
+Above that size the hook cannot reliably move the withdrawal. Two things might fail.
+
+The hold may not fit in one transaction. The finalization then reverts and consumes nothing, so the withdrawal's value
+stays in the `ETHLockbox` or the Portal for ETH, and in the bridge's escrow for tokens. It is paid through the normal
+path once the hook lets it proceed, for example after a clear verdict, as long as that path fits, since paying skips the
+work of holding it. It is also paid without a verdict if the hook is removed, or if the hook stops screening it, as the
+ComplianceModule's [Disable Switch](../contracts/L1/compliance-module.md#disable-switch) does for withdrawals initiated
+at or after its cutoff. The sender chooses the data size, so a flagged sender can keep their withdrawal's value out of
+the hook's custody this way, though not get it paid while it is screened.
+
+Or the hold may fit and the completion not, leaving a cleared item with the hook until an upgrade moves it.
 
 ### Cost When No Hook Is Set
 
