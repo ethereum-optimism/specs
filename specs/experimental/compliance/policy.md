@@ -112,7 +112,8 @@ and a revert to reject.
   bound to a different one.
 - A policy MUST treat an expired verdict as no verdict, so an item whose clearance has aged out is held or rejected
   like any other uncleared one.
-- A policy MUST NOT call untrusted code, such as depositor- or token-controlled code, from `screenDeposit`.
+- A policy MUST NOT make a deposit from `screenDeposit`, directly or through any code it calls, and MUST NOT call code
+  a depositor or a token controls from it.
 
 The first requirement protects items the policy never meant to act on. Whoever finalizes a withdrawal chooses how
 much gas it carries, so a policy that catches an internal failure and answers `false` is open to gas griefing. An
@@ -123,7 +124,8 @@ and can be retried with more gas.
 The last requirement keeps a deposit paying for its own work. The resource meter charges after `screenDeposit`
 returns and subtracts the L1 gas already spent from that charge. Burning gas alone gains nothing, since the deposit
 pays it either way. What does pay off is a state change that outlives the call, such as another deposit made from inside
-`screenDeposit`. See [Resource Metering](./optimism-portal.md#resource-metering).
+`screenDeposit`.
+See [Resource Metering](./optimism-portal.md#resource-metering).
 
 ## Policy Choices
 

@@ -370,6 +370,10 @@ charge, while the L1 gas spent inside `screenDeposit` still is. A held deposit t
 than the same deposit on a chain with no hook.
 See [Gas Headroom on the Deposit Path](#gas-headroom-on-the-deposit-path).
 
+Because the gas spent inside `screenDeposit` is credited, a hook MUST NOT make a deposit from it, directly or through
+any code it calls, and MUST NOT call code a depositor or a token controls. A policy is bound by the same rule; see
+[Requirements on a Policy](./policy.md#requirements-on-a-policy).
+
 The count covers the whole L1 block in which a hook is set or removed. Setting a hook starts it from the gas the
 block already bought, and removing the hook leaves it running until the block ends.
 

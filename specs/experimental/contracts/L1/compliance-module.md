@@ -310,6 +310,8 @@ Answers the Portal for a deposit at submission.
 - MUST otherwise resolve the [Resolved Parties](#resolved-parties) and return the result of the policy's
   `screenDeposit`.
 - MUST bubble up any revert from the policy.
+- MUST NOT make a deposit, directly or through any code it calls, and MUST NOT call code a depositor or a token
+  controls. See [Resource Metering](../../compliance/optimism-portal.md#resource-metering).
 
 ### holdDeposit
 
