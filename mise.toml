@@ -3,7 +3,7 @@
 # Core dependencies
 rust = "1.83.0"
 just = "1.37.0"
-node = "20.9.0"
+node = "24.24.0"
 
 # Cargo dependencies
 "cargo:mdbook" = "0.4.43"
