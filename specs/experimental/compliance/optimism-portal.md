@@ -38,6 +38,7 @@
 - [Security Considerations](#security-considerations)
   - [Why the Bridge and the Hook Are Unsafe Targets](#why-the-bridge-and-the-hook-are-unsafe-targets)
   - [Changing the Hook](#changing-the-hook)
+  - [Chains With Migrated Pre-Bedrock Withdrawals](#chains-with-migrated-pre-bedrock-withdrawals)
   - [Gas Headroom on the Deposit Path](#gas-headroom-on-the-deposit-path)
   - [Gas Headroom on the Withdrawal Path](#gas-headroom-on-the-withdrawal-path)
   - [Withdrawal Data a Hooked Chain Supports](#withdrawal-data-a-hooked-chain-supports)
@@ -200,7 +201,9 @@ permissionless entry points.
 ### initialize
 
 Initializes the Portal. It is the only way to set the [Bridge Hook Address](#bridge-hook-address). Only the
-`_bridgeHook` parameter is new, and the rest of the behavior is unchanged.
+`_bridgeHook` parameter is new, and the rest of the behavior is unchanged. A hook MUST NOT be set on a chain that
+carries migrated pre-Bedrock withdrawals. See
+[Chains With Migrated Pre-Bedrock Withdrawals](#chains-with-migrated-pre-bedrock-withdrawals).
 
 **Parameters:**
 
@@ -279,7 +282,9 @@ Finalizes a withdrawal using a proof submitted by another address.
   hook.
 - MUST mark the withdrawal as finalized before calling the hook.
 - MUST unlock the withdrawal's ETH from the `ETHLockbox` before consulting the hook, whether or not the withdrawal is
-  held, since the Portal pays the hook from its own balance.
+  held, since the Portal pays the hook from its own balance. A held withdrawal's ETH reaches the hook before the
+  `L1CrossDomainMessenger` checks its message. See
+  [Chains With Migrated Pre-Bedrock Withdrawals](#chains-with-migrated-pre-bedrock-withdrawals).
 - MUST call `bridgeHook.screenWithdrawal` with the item and the [Finalizable Time](./overview.md#finalizable-time) of
   the proof it is finalizing, before forwarding the withdrawal call to the appropriate target.
 - MUST take the normal path, unchanged, when `screenWithdrawal` returns `true`.
@@ -465,6 +470,20 @@ Replacing or removing a hook while items are held does not move their value, whi
 `SystemConfig`, the `AnchorStateRegistry` and the proof maturity delay. The operator must pass the current values. A
 wrong proof maturity delay, for example, changes when every withdrawal already proven can be finalized. A zero
 `ETHLockbox` keeps the current one, as a zero hook does.
+
+### Chains With Migrated Pre-Bedrock Withdrawals
+
+A hook MUST NOT be set on a chain that carries migrated pre-Bedrock withdrawals, such as OP Mainnet.
+
+Those withdrawals include some that were already relayed before Bedrock, and they can still be proven. On a chain
+with no hook, finalizing one reaches the `L1CrossDomainMessenger`, which rejects an already-relayed legacy message,
+and the Portal reverts the whole finalization, so its ETH stays where it is. With a hook, the Portal unlocks the ETH
+before screening, and a hold never calls the messenger. The ETH moves to the hook, where the same messenger check
+makes every completion fail, leaving the ETH that backs other withdrawals short by that amount. Anyone can do this by
+proving and finalizing such a withdrawal once the policy would hold it.
+
+The restriction lasts until the Portal rejects already-relayed legacy withdrawals before screening. See
+[ethereum-optimism/optimism#24397](https://github.com/ethereum-optimism/optimism/issues/24397).
 
 ### Gas Headroom on the Deposit Path
 
