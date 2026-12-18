@@ -42,6 +42,7 @@
   - [Gas Headroom on the Deposit Path](#gas-headroom-on-the-deposit-path)
   - [Gas Headroom on the Withdrawal Path](#gas-headroom-on-the-withdrawal-path)
   - [Withdrawal Data a Hooked Chain Supports](#withdrawal-data-a-hooked-chain-supports)
+  - [The Portal as the Screening Boundary](#the-portal-as-the-screening-boundary)
   - [Cost When No Hook Is Set](#cost-when-no-hook-is-set)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
@@ -350,7 +351,9 @@ this function when it is ready to release the withdrawal.
 - MUST unset the L2 Withdrawal Sender after the call returns.
 - MUST revert if the forwarded call fails, so the withdrawal stays held and can be completed again later. This
   diverges from `finalizeWithdrawalTransaction`, which records the failure as finalized with `success = false`
-  unless the withdrawal came from the `L2CrossDomainMessenger`.
+  unless the withdrawal came from the `L2CrossDomainMessenger`. A withdrawal sent through the
+  `L1CrossDomainMessenger` completes even when its message fails, because the messenger catches the failure. See
+  [The Portal as the Screening Boundary](#the-portal-as-the-screening-boundary).
 - MUST emit `WithdrawalFinalized` with `success` as `true`.
 
 ## Resource Metering
@@ -540,6 +543,18 @@ at or after its cutoff. The sender chooses the data size, so a flagged sender ca
 the hook's custody this way, though not get it paid while it is screened.
 
 Or the hold may fit and the completion not, leaving a cleared item with the hook until an upgrade moves it.
+
+### The Portal as the Screening Boundary
+
+The hook screens an item before the Portal hands it to its target. Once the Portal's call to a withdrawal's target
+succeeds, whatever happens to its value is not a concern of the Portal or the hook.
+
+For a withdrawal sent through the `L1CrossDomainMessenger`, that target is the messenger, which catches a failure of
+the message it relays, records the message as failed and returns normally. A held withdrawal whose message fails
+therefore completes without paying its recipient. The Portal deletes its commitment and emits `WithdrawalFinalized`
+with `success` as `true`, while its ETH stays in the messenger and its escrowed tokens stay with the bridge. Anyone
+can replay the message later through `relayMessage`, which never reaches the Portal, so neither the hook nor the
+policy is consulted, and an expired verdict or a party denied since the completion does not stop it.
 
 ### Cost When No Hook Is Set
 
