@@ -57,8 +57,8 @@
 ## Overview
 
 The `ComplianceModule` is a reference implementation of the bridge hook an `OptimismPortal` can be pointed at. It
-takes custody of the ETH and tokens of held items, owns the verdict registry, and initiates completion. It is the only
-new contract that holds value.
+takes custody of the ETH of held items, and of their tokens where the bridge escrows them, owns the verdict registry,
+and initiates completion. It is the only new contract that holds value.
 
 A separate [Policy](../../compliance/policy.md) contract decides what is acceptable, and the
 module consults it on every item. The feature as a whole is described in the
@@ -88,14 +88,19 @@ judge it; the policy does, and it treats an expired verdict as none.
 ### Resolved Parties
 
 The **Resolved Parties** of an item are the sender and the recipient the module passes to the policy. For a message
-sent through the messengers, the module decodes the real sender and recipient from the envelope rather than passing
-the messengers themselves.
+sent through the messengers, the module tries to decode the envelope against the fixed shapes below, and passes the
+sender and recipient of the innermost layer that matched. An envelope it cannot decode resolves to the outer
+addresses, which for a message through the messengers are the messengers themselves. A policy MUST NOT allowlist them.
+See
+[Why the Messengers and Bridges Should Never Be Allowlisted](../../compliance/policy.md#why-the-messengers-and-bridges-should-never-be-allowlisted).
 
 This decoding is narrow by design with fixed contracts, fixed selectors, no recursion and no simulation:
 
-- A `relayMessage` envelope to the direction's messenger whose inner call is `finalizeBridgeERC20` or
-  `finalizeBridgeETH`, from the counterpart standard bridge to this side's standard bridge: `_from` and `_to`.
-- Any other `relayMessage` envelope to the direction's messenger: the messenger's `_sender` and `_target`.
+- A `relayMessage` envelope from the counterpart messenger to this side's messenger whose inner call is
+  `finalizeBridgeERC20` or `finalizeBridgeETH`, from the counterpart standard bridge to this side's standard bridge:
+  `_from` and `_to`.
+- Any other `relayMessage` envelope from the counterpart messenger to this side's messenger: the messenger's
+  `_sender` and `_target`.
 - Anything else: the outer addresses, with a deposit's `from` unaliased when the item's `aliased` flag is set.
 
 Resolving this once in the module, rather than in each policy, keeps the protocol knowledge in one place.
@@ -211,7 +216,9 @@ the module.
 
 ### iCM-013: The module holds at least what it owes
 
-For every held item the module has custody of the ETH and tokens that item carries, and for each L1 token
+For every held item the module has custody of the ETH it carries, and of its tokens where the bridge escrows them.
+For an [OptimismMintableERC20](../L2/l2-standard-bridge.md#optimismmintableerc20) there is no L1 escrow, so a held
+item carrying one holds only its message and the backing stays in the `L2StandardBridge` on L2. For each L1 token
 `heldTokensTotal` is at most the module's balance of it.
 
 #### Impact
@@ -245,6 +252,7 @@ Sets the module's owner, its first policy, and the addresses it works with.
 - MUST revert if the module has already been initialized.
 - MUST revert if the caller is not the admin of the module's proxy.
 - MUST revert if any argument is the zero address.
+- MUST revert if the policy's `module()` is not this module.
 - MUST set the owner, the policy and the three addresses.
 - MUST emit a `PolicySet` event with the zero address as the previous policy.
 
@@ -304,6 +312,8 @@ Answers the Portal for a deposit at submission.
 - MUST otherwise resolve the [Resolved Parties](#resolved-parties) and return the result of the policy's
   `screenDeposit`.
 - MUST bubble up any revert from the policy.
+- MUST NOT make a deposit, directly or through any code it calls, and MUST NOT call code a depositor or a token
+  controls. See [Resource Metering](../../compliance/optimism-portal.md#resource-metering).
 
 ### holdDeposit
 
@@ -425,6 +435,7 @@ Points the module at a different policy.
 
 - MUST revert if the caller is not the owner.
 - MUST revert if the new policy is the zero address.
+- MUST revert if the new policy's `module()` is not this module.
 - MUST set the policy to the new policy.
 - MUST NOT alter any record, so held items and their verdicts survive the change.
 - MUST emit a `PolicySet` event with the previous and the new policy.

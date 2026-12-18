@@ -38,7 +38,11 @@
 - [Security Considerations](#security-considerations)
   - [Why the Bridge and the Hook Are Unsafe Targets](#why-the-bridge-and-the-hook-are-unsafe-targets)
   - [Changing the Hook](#changing-the-hook)
+  - [Chains With Migrated Pre-Bedrock Withdrawals](#chains-with-migrated-pre-bedrock-withdrawals)
+  - [Gas Headroom on the Deposit Path](#gas-headroom-on-the-deposit-path)
   - [Gas Headroom on the Withdrawal Path](#gas-headroom-on-the-withdrawal-path)
+  - [Withdrawal Data a Hooked Chain Supports](#withdrawal-data-a-hooked-chain-supports)
+  - [The Portal as the Screening Boundary](#the-portal-as-the-screening-boundary)
   - [Cost When No Hook Is Set](#cost-when-no-hook-is-set)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
@@ -147,6 +151,8 @@ The Portal recognizes one shape: a message between the two canonical bridges.
 - For a deposit, the envelope's sender is the messenger, which the Portal derives from its own caller, and the
   messenger stamps the `L1StandardBridge` as the inner sender.
 - For a withdrawal, the proven sender is the L2 messenger and the inner sender is the `L2StandardBridge`.
+- In both, the outer target is the other canonical messenger: the `L2CrossDomainMessenger` for a deposit and the
+  `L1CrossDomainMessenger` for a withdrawal.
 - In both, the inner call is `finalizeBridgeERC20`, and the inner target is the other canonical bridge: the
   `L2StandardBridge` for a deposit and the `L1StandardBridge` for a withdrawal.
 - In both, the item carries no ETH.
@@ -184,7 +190,7 @@ A withdrawal is screened each time someone tries to finalize it.
 - If the hook rejects, the finalization reverts. The withdrawal can be finalized again later, for example once it
   clears.
 - If the hook holds, the withdrawal is marked finalized and its value moves to the hook, ETH from the `ETHLockbox` and
-  tokens from the bridge's escrow.
+  escrowed tokens from the bridge.
 
 The protocol cannot force a hold, because the hook can always reject instead. How long flagged value stays in protocol
 contracts is therefore the chain's commitment, not the protocol's. It is kept by finalizing flagged withdrawals once
@@ -196,7 +202,9 @@ permissionless entry points.
 ### initialize
 
 Initializes the Portal. It is the only way to set the [Bridge Hook Address](#bridge-hook-address). Only the
-`_bridgeHook` parameter is new, and the rest of the behavior is unchanged.
+`_bridgeHook` parameter is new, and the rest of the behavior is unchanged. A hook MUST NOT be set on a chain that
+carries migrated pre-Bedrock withdrawals. See
+[Chains With Migrated Pre-Bedrock Withdrawals](#chains-with-migrated-pre-bedrock-withdrawals).
 
 **Parameters:**
 
@@ -231,7 +239,8 @@ Accepts deposits of ETH and data. Behavior must remain unchanged while `bridgeHo
 
 **Behavior, when `bridgeHook` is not `address(0)`:**
 
-- MUST perform every check it performs on a default OP Stack chain before consulting the hook.
+- MUST perform every check it performs on a default OP Stack chain before consulting the hook, apart from the
+  resource meter, which runs after. See [Resource Metering](#resource-metering).
 - MUST take today's normal path, unchanged, without consulting the hook, when the caller is the ProxyAdmin owner.
 - MUST assign the [Deposit Counter](#deposit-counter) and build the item from it before calling the hook, so the
   identifier the hook screens is the identifier the Portal commits to if it holds.
@@ -239,6 +248,8 @@ Accepts deposits of ETH and data. Behavior must remain unchanged while `bridgeHo
 - MUST take today's normal path, unchanged, when `screenDeposit` returns `true`.
 - MUST revert when `screenDeposit` reverts.
 - When `screenDeposit` returns `false`, it MUST hold the deposit:
+  - MUST run the resource meter before holding, so the L1 gas the hold spends, including in the token's code, is not
+    credited against the charge.
   - MUST set `heldDeposits[identifier]` to `true` before moving any value.
   - MUST NOT emit a `TransactionDeposited` event.
   - MUST NOT lock the deposit's ETH in the `ETHLockbox`; the ETH goes to the hook instead.
@@ -271,16 +282,18 @@ Finalizes a withdrawal using a proof submitted by another address.
 - MUST perform every check it performs on a default OP Stack chain, including `checkWithdrawal`, before consulting the
   hook.
 - MUST mark the withdrawal as finalized before calling the hook.
+- MUST unlock the withdrawal's ETH from the `ETHLockbox` before consulting the hook, whether or not the withdrawal is
+  held, since the Portal pays the hook from its own balance. A held withdrawal's ETH reaches the hook before the
+  `L1CrossDomainMessenger` checks its message. See
+  [Chains With Migrated Pre-Bedrock Withdrawals](#chains-with-migrated-pre-bedrock-withdrawals).
 - MUST call `bridgeHook.screenWithdrawal` with the item and the [Finalizable Time](./overview.md#finalizable-time) of
   the proof it is finalizing, before forwarding the withdrawal call to the appropriate target.
 - MUST take the normal path, unchanged, when `screenWithdrawal` returns `true`.
 - MUST revert, consuming nothing and leaving the withdrawal finalizable, when `screenWithdrawal` reverts.
 - When `screenWithdrawal` returns `false`, it MUST hold the withdrawal:
-  - MUST set `heldWithdrawals[identifier]` to `true` before moving any value.
+  - MUST set `heldWithdrawals[identifier]` to `true` before moving any of the item's value to the hook.
   - MUST NOT forward the withdrawal call to its target.
   - MUST NOT emit `WithdrawalFinalized`, so a held withdrawal is not reported as paid.
-  - MUST unlock the withdrawal's ETH from the `ETHLockbox` before moving it, since the Portal pays the hook from its
-    own balance.
   - MUST ask the `L1StandardBridge` to move its escrow for the item, if the item is a recognized
     [Token Bridge Message](./overview.md#token-bridge-message) by calling `holdERC20` on the `L1StandardBridge`.
   - MUST then move the withdrawal's ETH to the hook by calling `holdWithdrawal` with that value.
@@ -338,7 +351,9 @@ this function when it is ready to release the withdrawal.
 - MUST unset the L2 Withdrawal Sender after the call returns.
 - MUST revert if the forwarded call fails, so the withdrawal stays held and can be completed again later. This
   diverges from `finalizeWithdrawalTransaction`, which records the failure as finalized with `success = false`
-  unless the withdrawal came from the `L2CrossDomainMessenger`.
+  unless the withdrawal came from the `L2CrossDomainMessenger`. A withdrawal sent through the
+  `L1CrossDomainMessenger` completes even when its message fails, because the messenger catches the failure. See
+  [The Portal as the Screening Boundary](#the-portal-as-the-screening-boundary).
 - MUST emit `WithdrawalFinalized` with `success` as `true`.
 
 ## Resource Metering
@@ -347,10 +362,20 @@ A held deposit is paid for once, at submission, like any other deposit. Its gas 
 the L1 block where it completes, since that is where it reaches L2. A completion that does not fit reverts and can be
 sent again in the next block.
 
-The resource meter is unchanged. A deposit is capped, priced and charged at submission the same way as on a
+The meter's parameters and pricing are unchanged. A deposit is capped and priced at submission the same way as on a
 default OP Stack chain, so the deposit fee still follows submissions. While a hook is set, the Portal also counts
 the deposit gas published in each L1 block. Ordinary deposits and completions share that count, under the same max
 resource limit.
+
+What does change is when the charge happens. The meter runs after the hook is consulted, and a held deposit is
+charged before it is held, so the L1 gas the hold spends, including in the token's code, is not credited against the
+charge, while the L1 gas spent inside `screenDeposit` still is. A held deposit therefore costs more L1 gas in total
+than the same deposit on a chain with no hook.
+See [Gas Headroom on the Deposit Path](#gas-headroom-on-the-deposit-path).
+
+Because the gas spent inside `screenDeposit` is credited, a hook MUST NOT make a deposit from it, directly or through
+any code it calls, and MUST NOT call code a depositor or a token controls. A policy is bound by the same rule; see
+[Requirements on a Policy](./policy.md#requirements-on-a-policy).
 
 The count covers the whole L1 block in which a hook is set or removed. Setting a hook starts it from the gas the
 block already bought, and removing the hook leaves it running until the block ends.
@@ -453,6 +478,34 @@ Replacing or removing a hook while items are held does not move their value, whi
 wrong proof maturity delay, for example, changes when every withdrawal already proven can be finalized. A zero
 `ETHLockbox` keeps the current one, as a zero hook does.
 
+### Chains With Migrated Pre-Bedrock Withdrawals
+
+A hook MUST NOT be set on a chain that carries migrated pre-Bedrock withdrawals, such as OP Mainnet.
+
+Those withdrawals include some that were already relayed before Bedrock, and they can still be proven. On a chain
+with no hook, finalizing one reaches the `L1CrossDomainMessenger`, which rejects an already-relayed legacy message,
+and the Portal reverts the whole finalization, so its ETH stays where it is. With a hook, the Portal unlocks the ETH
+before screening, and a hold never calls the messenger. The ETH moves to the hook, where the same messenger check
+makes every completion fail, leaving the ETH that backs other withdrawals short by that amount. Anyone can do this by
+proving and finalizing such a withdrawal once the policy would hold it.
+
+The restriction lasts until the Portal rejects already-relayed legacy withdrawals before screening. See
+[ethereum-optimism/optimism#24397](https://github.com/ethereum-optimism/optimism/issues/24397).
+
+### Gas Headroom on the Deposit Path
+
+A held deposit pays for its hold on top of its resource charge, because the meter runs before the hold and credits only
+the gas spent up to that point. Both have to fit in one L1 transaction.
+
+When the deposit base fee is close to the L1 base fee or above it, the charge is large. The L1 transaction gas cap is
+then reached before the max resource limit, so the highest L2 gas limit a held deposit can carry is lower than on a
+chain with no hook. The gap grows with the deposit's data. When the L1 base fee is well above the deposit base fee, the
+charge is small, and both kinds of chain are capped by the max resource limit instead.
+
+In the first case, a deposit between the two limits succeeds while the policy lets it proceed, and runs out of gas when
+the policy holds it. The deposit is not consumed, since the whole transaction reverts. It can be sent again with a lower
+L2 gas limit, down to the `minimumGasLimit` its data requires.
+
 ### Gas Headroom on the Withdrawal Path
 
 The hook runs before `SafeCall.callWithMinGas`, so finalizing a cleared withdrawal also pays for the hook. This cannot
@@ -462,6 +515,46 @@ without enough gas reverts, consumes nothing, and can be retried with more.
 It does cost headroom. A withdrawal whose gas limit is close to the most gas an L1 transaction can use may no longer
 fit in one transaction. Nothing runs inside the relay, so token withdrawals do not depend on the gas the user set on
 L2.
+
+### Withdrawal Data a Hooked Chain Supports
+
+A hooked chain officially supports withdrawals whose `data` is at most 120,000 bytes, the same limit the Portal
+enforces on a deposit's data. The limit counts the whole field the withdrawal **was proven with**, so for a token
+withdrawal it includes the messenger's `relayMessage` envelope. Within the limit, an ETH or a token withdrawal can be
+screened and then paid, or held and later completed, by an ordinary transaction that includes the data in its
+calldata and stays within the L1 transaction gas cap.
+
+The limit assumes the withdrawal's gas limit leaves room for the rest of the transaction. Paying or completing a
+withdrawal forwards its own gas limit to the target, so a withdrawal within the limit whose gas limit is close to the
+most gas an L1 transaction can use can be held and then fail to complete. See
+[Gas Headroom on the Withdrawal Path](#gas-headroom-on-the-withdrawal-path).
+
+Nothing enforces the limit: L2 does not cap a withdrawal's data and the Portal does not reject one that carries more,
+so a user can initiate and prove a larger withdrawal like any other.
+
+Above that size the hook cannot reliably move the withdrawal. Two things might fail.
+
+The hold may not fit in one transaction. The finalization then reverts and consumes nothing, so the withdrawal's value
+stays in the `ETHLockbox` or the Portal for ETH, and in the bridge's escrow for tokens. It is paid through the normal
+path once the hook lets it proceed, for example after a clear verdict, as long as that path fits, since paying skips the
+work of holding it. It is also paid without a verdict if the hook is removed, or if the hook stops screening it, as the
+ComplianceModule's [Disable Switch](../contracts/L1/compliance-module.md#disable-switch) does for withdrawals initiated
+at or after its cutoff. The sender chooses the data size, so a flagged sender can keep their withdrawal's value out of
+the hook's custody this way, though not get it paid while it is screened.
+
+Or the hold may fit and the completion not, leaving a cleared item with the hook until an upgrade moves it.
+
+### The Portal as the Screening Boundary
+
+The hook screens an item before the Portal hands it to its target. Once the Portal's call to a withdrawal's target
+succeeds, whatever happens to its value is not a concern of the Portal or the hook.
+
+For a withdrawal sent through the `L1CrossDomainMessenger`, that target is the messenger, which catches a failure of
+the message it relays, records the message as failed and returns normally. A held withdrawal whose message fails
+therefore completes without paying its recipient. The Portal deletes its commitment and emits `WithdrawalFinalized`
+with `success` as `true`, while its ETH stays in the messenger and its escrowed tokens stay with the bridge. Anyone
+can replay the message later through `relayMessage`, which never reaches the Portal, so neither the hook nor the
+policy is consulted, and an expired verdict or a party denied since the completion does not stop it.
 
 ### Cost When No Hook Is Set
 

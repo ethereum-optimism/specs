@@ -77,10 +77,12 @@ deferred with.
 ## Goals
 
 - Every deposit and withdrawal that crosses the canonical bridge is screened through the hook, whatever it carries,
-  except deposits sent by the ProxyAdmin owner. A zero-value deposit still executes an arbitrary L2 call chosen by an
-  L1 sender, such as a transfer between L2 accounts.
-- An item the hook defers has its value taken into the hook's custody, out of the protocol contracts, before any of it
-  reaches the recipient.
+  except deposits the ProxyAdmin owner sends to the `OptimismPortal` directly, through `depositTransaction` or a plain
+  ETH transfer; a deposit routed through the `L1CrossDomainMessenger` is screened like any other. A zero-value deposit
+  still executes an arbitrary L2 call chosen by an L1 sender, such as a transfer between L2 accounts.
+- An item the hook defers has the value it carries on L1 taken into the hook's custody, out of the protocol
+  contracts, before any of it reaches the recipient. A token native to L2 has no L1 escrow, so only its message is
+  held and the backing stays in the `L2StandardBridge`.
 - An item can be deferred and resumed later on **identical terms**, with no user action in between.
 - An item is identified unambiguously.
 - The condition can be switched off for new items without releasing items already held.
@@ -221,8 +223,8 @@ an item. The hook asks it when an item is screened and when value moves, and tak
 ### Parties
 
 The **Parties** of an item are the addresses the policy screens for it. For a message sent through the messengers, the
-hook decodes the real sender and recipient from the envelope. Where it stops decoding, it uses the sender and target
-of the last layer it read.
+hook tries to decode the envelope against fixed shapes, and passes the sender and recipient of the innermost layer
+that matched. An envelope it cannot decode resolves to the outer addresses.
 
 ### Token Bridge Message
 
