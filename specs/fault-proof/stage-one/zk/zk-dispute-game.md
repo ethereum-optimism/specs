@@ -11,7 +11,7 @@
   - [Game Args (CWIA)](#game-args-cwia)
   - [Super Root](#super-root)
   - [SuperRootProof](#superrootproof)
-  - [Chain Set](#chain-set)
+  - [Dependency Set](#dependency-set)
   - [L2 Sequence Number](#l2-sequence-number)
   - [Parent Game](#parent-game)
   - [Challenge Deadline](#challenge-deadline)
@@ -49,9 +49,9 @@
     - [Mitigations](#mitigations-5)
   - [aZKG-007: Proof Generation Is Feasible Within the Prove Window](#azkg-007-proof-generation-is-feasible-within-the-prove-window)
     - [Mitigations](#mitigations-6)
-  - [aZKG-008: Super Root Preimage Faithfully Represents the Chain Set](#azkg-008-super-root-preimage-faithfully-represents-the-chain-set)
+  - [aZKG-008: Super Root Preimage Faithfully Represents the Dependency Set](#azkg-008-super-root-preimage-faithfully-represents-the-dependency-set)
     - [Mitigations](#mitigations-7)
-  - [aZKG-009: Chain Set Is Stable During the Prove Window](#azkg-009-chain-set-is-stable-during-the-prove-window)
+  - [aZKG-009: Dependency Set Is Stable During the Prove Window](#azkg-009-dependency-set-is-stable-during-the-prove-window)
     - [Mitigations](#mitigations-8)
   - [aZKG-010: Valid Claims Are Provable](#azkg-010-valid-claims-are-provable)
     - [Mitigations](#mitigations-9)
@@ -95,12 +95,12 @@ into the OP Stack dispute infrastructure — `DisputeGameFactory`, `AnchorStateR
 `OPContractsManager`.
 
 Unlike the classic output-root model, the game commits to a **super root**: a hash of the
-consistent state of all chains in the interop set at a given timestamp. This design works
-identically in both deployment contexts:
+consistent state of all chains in the [dependency set](../../../interop/dependency-set.md) at a given
+timestamp. This design works identically in both deployment contexts:
 
 - Standalone (single chain): the `SuperRootProof` preimage contains exactly one chain entry.
-- Interop set (multiple chains): the preimage contains one entry per chain. No mode flag or
-  branching logic exists in the contract; the chain set size is the only difference.
+- Multiple chains: the preimage contains one entry per chain. No mode flag or branching logic
+  exists in the contract; the dependency set size is the only difference.
 
 A proposer posts a super root with a bond. Anyone can challenge it by depositing a challenger
 bond. If no challenge is submitted before the challenge window expires, the proposer wins by
@@ -139,7 +139,7 @@ field breakdown.
 
 ### Super Root
 
-A `bytes32` hash that commits to the output roots of all chains in the interop set at a given
+A `bytes32` hash that commits to the output roots of all chains in the dependency set at a given
 timestamp. Computed as `hashSuperRootProof(superRootProof)`. The `rootClaim` of every
 `ZKDisputeGame` is a super root.
 
@@ -163,11 +163,12 @@ not strictly increasing. An honest challenger therefore challenges such a game a
 Every chain ID MUST also fit in a `uint64` for the claim to be provable, because the ZK program rejects larger
 chain IDs.
 
-### Chain Set
+### Dependency Set
 
-The set of chains whose output roots are committed to by a super root. Defined by the
-`SuperRootProof` preimage in `extraData`. In a standalone deployment the chain set contains
-exactly one chain.
+See the [dependency set](../../../interop/dependency-set.md). A valid super root commits to the
+output roots of every chain in the dependency set. The `SuperRootProof` preimage in `extraData`
+lists these output roots by chain ID; the ZK program checks that the set of chain IDs matches the
+compiled dependency set. In a standalone deployment, the dependency set contains exactly one chain.
 
 ### L2 Sequence Number
 
@@ -283,11 +284,11 @@ where `superRootProof` is the packed [`SuperRootProof`](#superrootproof) encodin
 
 The `SuperRootProof` preimage carries:
 - The super root timestamp (`l2SequenceNumber`).
-- A list of `(chainId, outputRoot)` pairs for every chain in the interop set, which MUST be sorted in strictly
+- A list of `(chainId, outputRoot)` pairs for every chain in the dependency set, which MUST be sorted in strictly
   ascending order by `chainId` for the claim to be provable.
 
-In a standalone deployment, this list contains exactly one entry. In an interop set, it contains
-one entry per chain. The contract does not distinguish between these cases; the preimage size is
+In a standalone deployment, this list contains exactly one entry. With multiple chains, it contains one entry
+per chain. The contract does not distinguish between these cases; the preimage size is
 the only difference.
 
 Chain ordering is not checked on-chain; see [SuperRootProof](#superrootproof).
@@ -563,22 +564,22 @@ a retry, not funds.
 
 ### aZKG-007: Proof Generation Is Feasible Within the Prove Window
 
-A prover with access to the required L1 and L2 data for all chains in the interop set can
+A prover with access to the required L1 and L2 data for all chains in the dependency set can
 generate a valid super-root proof within `maxProveDuration` under normal operating conditions.
 
 #### Mitigations
 
 - `maxProveDuration` must be set with headroom above worst-case proving times for the full
-  interop set, accounting for prover network latency, queue depth, and hardware variability.
+  dependency set, accounting for prover network latency, queue depth, and hardware variability.
 - Multiple independent provers reduce the risk of a single point of failure in proof delivery.
 - Off-chain monitoring on the ratio of successful `prove()` calls to challenged games can detect
   when proving infrastructure is unable to keep up with the configured window.
 - Proof generation can also fail because of resource limits rather than time (see
   [aZKG-010](#azkg-010-valid-claims-are-provable)).
 
-### aZKG-008: Super Root Preimage Faithfully Represents the Chain Set
+### aZKG-008: Super Root Preimage Faithfully Represents the Dependency Set
 
-The `SuperRootProof` preimage stored in `extraData` faithfully lists every chain in the interop
+The `SuperRootProof` preimage stored in `extraData` faithfully lists every chain in the dependency
 set with correct chain IDs and output roots. No chain is omitted, duplicated, or misidentified.
 
 #### Mitigations
@@ -589,18 +590,17 @@ set with correct chain IDs and output roots. No chain is omitted, duplicated, or
   chain states (see [iZKVM-002](../../zk-proof-system.md#izkvm-002-super-root-preimage-must-commit-to-all-chain-outputs)).
 - Chain ordering is enforced by the ZK program, not by `initialize()` (see [SuperRootProof](#superrootproof)).
 
-### aZKG-009: Chain Set Is Stable During the Prove Window
+### aZKG-009: Dependency Set Is Stable During the Prove Window
 
-The interop set (the set of chains committed to by a super root) does not change between game
-creation and proof submission.
+The dependency set does not change between game creation and proof submission.
 
 #### Mitigations
 
 - The `SuperRootProof` preimage is immutable once embedded in `extraData` at creation time.
-- The chain set is taken from the starting super root preimage and MUST equal the dependency set compiled into the
-  program identified by `absolutePrestate`. A chain set change requires a new program and a new
-  `absolutePrestate`, gated by governance, but these alone are not sufficient; the process for changing the chain
-  set is not yet fully specified.
+- The set of chain IDs in the starting super root preimage MUST equal the dependency set compiled into the
+  program identified by `absolutePrestate`. A dependency set change requires a new program and a new
+  `absolutePrestate`, gated by governance, but these alone are not sufficient; the process for changing the
+  dependency set is not yet fully specified.
 
 ### aZKG-010: Valid Claims Are Provable
 

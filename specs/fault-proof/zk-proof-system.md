@@ -23,11 +23,11 @@
 ## Overview
 
 The ZK proof system is a succinct proof system that verifies a super root state
-transition across all chains in the interop set through a single cryptographic proof. It consists
-of two components:
+transition across all chains in the [dependency set](../interop/dependency-set.md) through a single
+cryptographic proof. It consists of two components:
 
 - ZK Program: an off-chain circuit that re-executes the derivation and state transitions for all
-  chains in the interop set and produces a succinct proof of correctness.
+  chains in the dependency set and produces a succinct proof of correctness.
 - On-chain Verifier: a smart contract (see [`IZKVerifier`](stage-one/zk/zk-interface.md))
   that checks the proof and the committed public values in a single call.
 
@@ -37,14 +37,14 @@ timestamp from `startingProposal.l2SequenceNumber + 1` to `l2SequenceNumber`: lo
 followed by consolidation. This is the same statement that the Super Fault Dispute Game bisects over, proven in a
 single on-chain call.
 
-In a standalone deployment (single chain), the interop set contains exactly one chain. The program
+In a standalone deployment (single chain), the dependency set contains exactly one chain. The program
 is identical; the `SuperRootProof` preimage carries one entry. No separate standalone mode exists.
 
 ## ZK Program
 
 The ZK program is the circuit executed off-chain to generate a proof. It takes a set of
 [public values](#inputs) as inputs and verifies that executing the derivation and state transitions
-for every chain in the interop set, starting from `startingProposal.root` and using L1 data up to
+for every chain in the dependency set, starting from `startingProposal.root` and using L1 data up to
 `l1Head`, produces the super root `rootClaim` at timestamp `l2SequenceNumber`.
 
 `rootClaim` is the consolidated (cross-safe) super root, i.e. the verified super root returned by
@@ -60,7 +60,7 @@ game state, ABI-encoded in table order (5 × 32 bytes), and passed to the verifi
 | --- | --- | --- |
 | `l1Head` | `bytes32` | L1 block hash at which the L1 state was sampled. Authenticates all observed L1 data. |
 | `startingProposal.root` | `bytes32` | Super root hash of the parent game's claim, or the anchor state if `parentIndex == type(uint32).max`. Starting point for all chain state transitions. |
-| `rootClaim` | `bytes32` | The super root hash being asserted by this game. It commits to the output roots of all chains in the interop set at `l2SequenceNumber`. |
+| `rootClaim` | `bytes32` | The super root hash being asserted by this game. It commits to the output roots of all chains in the dependency set at `l2SequenceNumber`. |
 | `l2SequenceNumber` | `uint256` | Super root timestamp corresponding to `rootClaim`. Constrained to `uint64` range. |
 | `prover` | `address` | Address of the proof submitter (`msg.sender` in `prove()`). Binds the proof to a specific submission. |
 
@@ -71,7 +71,7 @@ the preimage contains exactly one chain entry; no separate field is needed.
 ### Output
 
 The program produces a proof that commits to the [public values](#inputs). A proof that passes
-on-chain verification means: executing the derivation logic for every chain in the interop set
+on-chain verification means: executing the derivation logic for every chain in the dependency set
 from the state committed to in `startingProposal.root`, under the L1 data observed at `l1Head`,
 yields exactly the super root `rootClaim` at timestamp `l2SequenceNumber`.
 
@@ -88,8 +88,8 @@ For SP1 deployments, `absolutePrestate` is the verification key of the **aggrega
 [SP1 (PLONK)](#sp1-plonk)). The aggregation program pins the range program's verification key, and the range
 program pins the log-commitment program's verification key, so `absolutePrestate` commits transitively to all
 three programs. It also commits to the rollup configs, L1 config and dependency set compiled into the programs.
-The chain set in a proof MUST equal the compiled dependency set. No rollup config hash appears in the public
-values.
+The set of chain IDs in a proof MUST equal the compiled dependency set. No rollup config hash appears in the
+public values.
 
 Program updates (e.g. a bug fix, a new hard fork, a chain config change or a dependency set change)
 MUST produce a new `absolutePrestate`. OPCM manages `absolutePrestate` per deployment; updates
@@ -165,5 +165,5 @@ the proof or producing a partial preimage hash MUST cause the program to fail.
 **Severity: Critical**
 
 A violation would allow a proof to finalize a super root that does not faithfully represent all
-chains in the interop set. Funds that do not exist on L2 could be withdrawn, or the state of a
+chains in the dependency set. Funds that do not exist on L2 could be withdrawn, or the state of a
 chain could be suppressed from the commitment.

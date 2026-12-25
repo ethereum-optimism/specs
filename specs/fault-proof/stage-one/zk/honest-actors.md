@@ -18,7 +18,7 @@
 The `ZKDisputeGame` has three honest roles: the proposer, the prover and the challenger. Only the prover runs the
 [ZK program](../../zk-proof-system.md#zk-program). All roles read super roots through
 [`superroot_atTimestamp`](../../../interop/superroot.md#superroot_attimestamp) from a source that follows the
-chains in the interop set.
+chains in the dependency set.
 
 The same party MAY play several roles. In particular, a proposer is expected to prove its own challenged games.
 
