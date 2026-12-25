@@ -9,7 +9,7 @@
 - [Common Mechanics](#common-mechanics)
 - [Path A: SFDG → ZKDG (Isolated Chain)](#path-a-sfdg-%E2%86%92-zkdg-isolated-chain)
 - [Path B: SPDG → ZKDG (Isolated Chain)](#path-b-spdg-%E2%86%92-zkdg-isolated-chain)
-- [Path C: Interop Set (Shared Contracts)](#path-c-interop-set-shared-contracts)
+- [Path C: Dependency Set (Shared Contracts)](#path-c-dependency-set-shared-contracts)
 
 <!-- END doctoc generated TOC please keep comment here to allow auto update -->
 
@@ -22,7 +22,7 @@ Migrations to `ZKDisputeGame` target chains that already run super-root dispute 
 | --- | --- | --- |
 | **A** | `SUPER_CANNON_KONA` (`SuperFaultDisputeGame`, SFDG) | Isolated chain |
 | **B** | `SUPER_PERMISSIONED` (`SuperPermissionedDisputeGame`, SPDG) | Isolated chain |
-| **C** | A super-root game type | Interop set with shared contracts |
+| **C** | A super-root game type | Multi-chain dependency set with shared contracts |
 
 ## In-Flight Withdrawal Safety
 
@@ -42,8 +42,8 @@ games during Portal withdrawal verification.
 Source-type games created after the respected game type switches to `ZK_DISPUTE_GAME` are not respected
 (`wasRespectedGameTypeWhenCreated == false`), so they cannot back withdrawals. Neither mechanism for switching the
 respected game type changes `retirementTimestamp`: `AnchorStateRegistry.initialize()` only sets it when it is zero,
-and `setRespectedGameType()` does not touch it. Games created before the switch therefore stay valid. Forming an
-interop set with `migrate()` is different: it retires all pre-migration games; see
+and `setRespectedGameType()` does not touch it. Games created before the switch therefore stay valid.
+Forming a shared-contract group with `migrate()` is different: it retires all pre-migration games; see
 [iMIG-014](../../../experimental/contracts/L1/opcm-migrator.md#imig-014-withdrawal-proofs-do-not-survive-migration).
 
 ## Common Mechanics
@@ -109,12 +109,14 @@ Single chain currently using the permissioned dispute game, migrating to permiss
 
 Execute [Common Mechanics](#common-mechanics).
 
-## Path C: Interop Set (Shared Contracts)
+## Path C: Dependency Set (Shared Contracts)
 
-This case covers chains sharing a single `DisputeGameFactory`, `AnchorStateRegistry`, `DelayedWETH`, and
-`ETHLockbox` under the interop model.
+This case covers a multi-chain dependency set sharing a single
+`DisputeGameFactory`, `AnchorStateRegistry`, `DelayedWETH`, and `ETHLockbox` under the interop model.
 
-- `OPContractsManagerMigrator.migrate()` forms an interop set from independent chains. It deploys the shared
+- `OPContractsManagerMigrator.migrate()` forms an
+  [Interop Set](../../../experimental/contracts/L1/opcm-migrator.md#interop-set) from independent chains.
+  This is the L1 contract counterpart of the dependency set. The migration deploys the shared
   `DisputeGameFactory`, `AnchorStateRegistry` and `ETHLockbox`, and reuses the first chain's `DelayedWETH` as the
   shared one. It MAY register `ZK_DISPUTE_GAME` on the new shared `DisputeGameFactory`. The `ZK_DISPUTE_GAME`
   config MUST have a non-zero `initBond`, otherwise `migrate()` reverts with

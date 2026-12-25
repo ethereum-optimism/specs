@@ -100,8 +100,8 @@ as `blockhash(block.number - 1)` by `DisputeGameFactory.create()` and packed int
 CWIA data.
 
 Chain scoping is provided by the `SuperRootProof` preimage committed to by `rootClaim`; the
-`(chainId, outputRoot)` pairs in that preimage cover every chain in the interop set (or a single
-entry in standalone deployments), so no separate `l2ChainId` field is needed in the public values.
+`(chainId, outputRoot)` pairs in that preimage cover every chain in the dependency set, which may
+contain a single chain, so no separate `l2ChainId` field is needed in the public values.
 See [ZK Program Inputs](../../zk-proof-system.md#inputs) for the full public values
 specification.
 
